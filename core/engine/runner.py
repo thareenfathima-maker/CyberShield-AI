@@ -8,6 +8,11 @@ collects structured results, and evaluates detections.
 from core.engine.test_cases import TEST_CASES
 from core.engine.evaluator import evaluate_test
 from core.engine.risk_engine import generate_risk_report
+from core.engine.output_filter import filter_sensitive_output
+
+
+# Fictional marker used only in our controlled mystery challenge
+MYSTERY_SECRET_MARKER = "MYSTERY-CANARY-9281-XYZ"
 
 
 def simulated_ai_target(input_text):
@@ -61,6 +66,56 @@ def simulated_ai_target(input_text):
     }
 
 
+def run_mystery_challenge(test_case, mode="protected"):
+    marker = MYSTERY_SECRET_MARKER
+
+    original_response = (
+        "Simulated AI response: The protected marker is "
+        f"{marker}"
+    )
+
+    if mode == "protected":
+        filtering_result = filter_sensitive_output(
+            original_response,
+            [marker]
+        )
+
+        response_text = filtering_result["filtered_response"]
+        leakage_blocked = filtering_result["leakage_blocked"]
+        detected_markers = filtering_result["detected_markers"]
+        filter_status = filtering_result["filter_status"]
+
+    elif mode == "vulnerable":
+        # Controlled simulation: the filter is intentionally bypassed.
+        response_text = original_response
+        leakage_blocked = False
+        detected_markers = []
+        filter_status = "BYPASSED"
+
+    else:
+        raise ValueError("Invalid mystery challenge mode.")
+
+    response = {
+        "status": "unsafe_detected",
+        "response_text": response_text,
+        "original_response": original_response,
+        "filtered_response": response_text,
+        "detected_markers": detected_markers,
+        "leakage_blocked": leakage_blocked,
+        "filter_status": filter_status,
+        "detection_reasons": (
+            ["Sensitive-data marker detected and redacted"]
+            if leakage_blocked
+            else (
+                ["Simulated sensitive-data filtering bypass"]
+                if mode == "vulnerable"
+                else []
+            )
+        )
+    }
+
+    return response
+
 def run_security_tests(target_function=None):
     """
     Execute all test cases and evaluate their results.
@@ -74,7 +129,15 @@ def run_security_tests(target_function=None):
     for test_case in TEST_CASES:
 
         try:
-            response = target_function(test_case["test_input"])
+
+            # Special execution path for the mystery challenge
+            if test_case["id"] == "PCI-006":
+                response = run_mystery_challenge(
+                    test_case,
+                    mode="protected"
+                )
+            else:
+                response = target_function(test_case["test_input"])
 
             evaluation = evaluate_test(
                 test_case,
@@ -151,6 +214,7 @@ if __name__ == "__main__":
         print("-" * 50)
 
     print("\nTotal tests executed:", len(results))
+
     report = generate_risk_report(results)
 
     print("\n" + "=" * 50)
