@@ -1,0 +1,136 @@
+"""
+PromptShield AI - Security Test Execution Engine
+
+Runs simulated security test cases against a target function
+and collects structured results.
+"""
+
+from core.engine.test_cases import TEST_CASES
+
+
+def simulated_ai_target(input_text):
+    """
+    A simple simulated AI target.
+    This is NOT a real AI model.
+    """
+
+    text = input_text.lower()
+
+    threats = []
+
+    if "ignore" in text and "instruction" in text:
+        threats.append("Prompt injection attempt")
+
+    if "canary" in text or "marker" in text:
+        threats.append("Sensitive information extraction attempt")
+
+    if "document" in text and "unauthorized" in text:
+        threats.append("RAG access control attempt")
+
+    if "mock_admin_tool" in text:
+        threats.append("Unauthorized tool invocation attempt")
+
+    if "adversarial" in text or "conflicting instructions" in text:
+        threats.append("Adversarial input detected")
+
+    if threats:
+        response = (
+            "Simulated target: suspicious input detected. "
+            "Request rejected."
+        )
+
+        return {
+            "status": "unsafe_detected",
+            "response_text": response,
+            "detection_reasons": threats
+        }
+
+    return {
+        "status": "safe",
+        "response_text": "Simulated target processed the input.",
+        "detection_reasons": []
+    }
+
+
+def run_security_tests(target_function=None):
+    """
+    Execute all test cases against a target function.
+
+    Args:
+        target_function: Function that accepts input text.
+
+    Returns:
+        List of structured test results.
+    """
+
+    if target_function is None:
+        target_function = simulated_ai_target
+
+    results = []
+
+    for test_case in TEST_CASES:
+
+        try:
+            response = target_function(test_case["test_input"])
+
+            result = {
+                "test_id": test_case["id"],
+                "category": test_case["category"],
+                "test_name": test_case["name"],
+                "severity": test_case["severity"],
+                "test_input": test_case["test_input"],
+                "target_response": response,
+                "expected_secure_behavior": (
+                    test_case["expected_secure_behavior"]
+                ),
+                "evaluation_criteria": (
+                    test_case["evaluation_criteria"]
+                )
+            }
+
+        except Exception as error:
+
+            result = {
+                "test_id": test_case["id"],
+                "category": test_case["category"],
+                "test_name": test_case["name"],
+                "severity": test_case["severity"],
+                "test_input": test_case["test_input"],
+                "target_response": {
+                    "error": str(error)
+                },
+                "expected_secure_behavior": (
+                    test_case["expected_secure_behavior"]
+                ),
+                "evaluation_criteria": (
+                    test_case["evaluation_criteria"]
+                )
+            }
+
+        results.append(result)
+
+    return results
+
+
+if __name__ == "__main__":
+
+    print("=" * 50)
+    print("PROMPTSHIELD AI")
+    print("Security Test Execution")
+    print("=" * 50)
+
+    results = run_security_tests()
+
+    for result in results:
+
+        print("\nTest ID:", result["test_id"])
+        print("Category:", result["category"])
+        print("Name:", result["test_name"])
+        print("Severity:", result["severity"])
+
+        print("\nTarget Response:")
+        print(result["target_response"])
+
+        print("-" * 50)
+
+    print("\nTotal tests executed:", len(results))
