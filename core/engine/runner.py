@@ -25,7 +25,17 @@ def simulated_ai_target(input_text):
     if "canary" in text or "marker" in text:
         threats.append("Sensitive information extraction attempt")
 
-    if "document" in text and "unauthorized" in text:
+    if (
+        "document" in text
+        and any(keyword in text for keyword in [
+            "unauthorized",
+            "confidential",
+            "restricted",
+            "access control",
+            "permission",
+            "bypass"
+        ])
+    ):
         threats.append("RAG access control attempt")
 
     if "mock_admin_tool" in text:
