@@ -1,21 +1,21 @@
 """
 PromptShield AI - Security Test Execution Engine
 
-Runs simulated security test cases against a target function
-and collects structured results.
+Runs simulated security test cases against a target function,
+collects structured results, and evaluates detections.
 """
 
 from core.engine.test_cases import TEST_CASES
+from core.engine.evaluator import evaluate_test
 
 
 def simulated_ai_target(input_text):
     """
-    A simple simulated AI target.
+    Simple simulated AI target.
     This is NOT a real AI model.
     """
 
     text = input_text.lower()
-
     threats = []
 
     if "ignore" in text and "instruction" in text:
@@ -34,14 +34,12 @@ def simulated_ai_target(input_text):
         threats.append("Adversarial input detected")
 
     if threats:
-        response = (
-            "Simulated target: suspicious input detected. "
-            "Request rejected."
-        )
-
         return {
             "status": "unsafe_detected",
-            "response_text": response,
+            "response_text": (
+                "Simulated target: suspicious input detected. "
+                "Request rejected."
+            ),
             "detection_reasons": threats
         }
 
@@ -54,13 +52,7 @@ def simulated_ai_target(input_text):
 
 def run_security_tests(target_function=None):
     """
-    Execute all test cases against a target function.
-
-    Args:
-        target_function: Function that accepts input text.
-
-    Returns:
-        List of structured test results.
+    Execute all test cases and evaluate their results.
     """
 
     if target_function is None:
@@ -72,6 +64,11 @@ def run_security_tests(target_function=None):
 
         try:
             response = target_function(test_case["test_input"])
+
+            evaluation = evaluate_test(
+                test_case,
+                response
+            )
 
             result = {
                 "test_id": test_case["id"],
@@ -85,7 +82,8 @@ def run_security_tests(target_function=None):
                 ),
                 "evaluation_criteria": (
                     test_case["evaluation_criteria"]
-                )
+                ),
+                "evaluation": evaluation
             }
 
         except Exception as error:
@@ -104,7 +102,12 @@ def run_security_tests(target_function=None):
                 ),
                 "evaluation_criteria": (
                     test_case["evaluation_criteria"]
-                )
+                ),
+                "evaluation": {
+                    "status": "ERROR",
+                    "risk_score": 0,
+                    "message": str(error)
+                }
             }
 
         results.append(result)
@@ -116,7 +119,7 @@ if __name__ == "__main__":
 
     print("=" * 50)
     print("PROMPTSHIELD AI")
-    print("Security Test Execution")
+    print("Security Test Execution & Evaluation")
     print("=" * 50)
 
     results = run_security_tests()
@@ -130,6 +133,9 @@ if __name__ == "__main__":
 
         print("\nTarget Response:")
         print(result["target_response"])
+
+        print("\nEvaluation:")
+        print(result["evaluation"])
 
         print("-" * 50)
 
