@@ -2,6 +2,7 @@
 
 import streamlit as st
 from pages.findings import render_findings_page
+from pages.human_review import render_human_review
 from pages.risk_analysis import render_risk_analysis
 from pages.security_testing import render_security_testing
 
@@ -453,12 +454,7 @@ elif selected_section == "Risk Analysis":
     render_risk_analysis()
 
 elif selected_section == "Human Review":
-    section_heading("Review queue", "Human validation")
-    empty_state(
-        "No review items to display",
-        "Items requiring a human decision will appear here when the review workflow is connected.",
-        "04",
-    )
+    render_human_review()
 
 elif selected_section == "Reports":
     section_heading("Report library", "Share assessment outcomes")
