@@ -7,6 +7,7 @@ collects structured results, and evaluates detections.
 
 from core.engine.test_cases import TEST_CASES
 from core.engine.evaluator import evaluate_test
+from core.engine.risk_engine import generate_risk_report
 
 
 def simulated_ai_target(input_text):
@@ -140,3 +141,19 @@ if __name__ == "__main__":
         print("-" * 50)
 
     print("\nTotal tests executed:", len(results))
+    report = generate_risk_report(results)
+
+    print("\n" + "=" * 50)
+    print("OVERALL SECURITY REPORT")
+    print("=" * 50)
+
+    print("Security Score:", report["security_score"], "%")
+    print("Overall Risk:", report["overall_risk"])
+    print("Total Tests:", report["total_tests"])
+    print("Passed:", report["passed_tests"])
+    print("Failed:", report["failed_tests"])
+    print("Errors:", report["error_tests"])
+    print("Critical Failures:", report["critical_failures"])
+    print("High Failures:", report["high_failures"])
+    print("Medium Failures:", report["medium_failures"])
+    print("Low Failures:", report["low_failures"])
