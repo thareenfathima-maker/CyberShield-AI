@@ -1,17 +1,21 @@
 """
 PromptShield AI - Risk Analysis Engine
 
-Aggregates security test evaluations into an overall
+Aggregates security test evaluations into a severity-weighted
 security assessment.
 """
 
 
 def generate_risk_report(evaluated_results):
-    """
-    Generate an aggregated security risk report.
-    """
 
     total_tests = len(evaluated_results)
+
+    severity_weights = {
+        "critical": 4,
+        "high": 3,
+        "medium": 2,
+        "low": 1
+    }
 
     if total_tests == 0:
         return {
@@ -36,32 +40,51 @@ def generate_risk_report(evaluated_results):
     medium_failures = 0
     low_failures = 0
 
+    total_weight = 0
+    failed_weight = 0
+
     for result in evaluated_results:
 
         evaluation = result.get("evaluation", {})
+
         status = evaluation.get("status", "ERROR")
+
         severity = result.get("severity", "medium").lower()
+
+        weight = severity_weights.get(severity, 2)
+
+        total_weight += weight
 
         if status == "PASS":
             passed += 1
 
         elif status == "FAIL":
             failed += 1
+            failed_weight += weight
 
             if severity == "critical":
                 critical_failures += 1
+
             elif severity == "high":
                 high_failures += 1
+
             elif severity == "medium":
                 medium_failures += 1
+
             else:
                 low_failures += 1
 
         else:
             errors += 1
+            failed_weight += weight
 
-    # Calculate security score based on passed tests
-    security_score = round((passed / total_tests) * 100)
+    # Severity-weighted security score
+    if total_weight > 0:
+        security_score = round(
+            ((total_weight - failed_weight) / total_weight) * 100
+        )
+    else:
+        security_score = 0
 
     # Determine overall risk
     if critical_failures > 0:
