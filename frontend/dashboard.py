@@ -3,6 +3,7 @@
 import streamlit as st
 from pages.findings import render_findings_page
 from pages.human_review import render_human_review
+from pages.reports import render_reports
 from pages.risk_analysis import render_risk_analysis
 from pages.security_testing import render_security_testing
 
@@ -457,12 +458,7 @@ elif selected_section == "Human Review":
     render_human_review()
 
 elif selected_section == "Reports":
-    section_heading("Report library", "Share assessment outcomes")
-    empty_state(
-        "No reports available",
-        "Reports can be prepared here after assessment data is connected.",
-        "05",
-    )
+    render_reports()
 
 st.markdown(
     """
