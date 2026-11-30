@@ -1,6 +1,5 @@
-"""PromptShield AI dashboard frontend foundation."""
-
 import streamlit as st
+
 from pages.findings import render_findings_page
 from pages.human_review import render_human_review
 from pages.reports import render_reports
@@ -12,7 +11,7 @@ st.set_page_config(
     page_title="PromptShield AI | Security workspace",
     page_icon="P",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 NAV_ITEMS = [
@@ -26,27 +25,27 @@ NAV_ITEMS = [
 
 PAGE_DETAILS = {
     "Overview": (
-        "Your AI security workspace",
-        "A clear view of assessment activity, review work, and reporting as your team connects its security workflow.",
+        "Security overview",
+        "A snapshot of assessment activity, findings, and review work.",
     ),
     "Security Testing": (
-        "Plan a security assessment",
+        "Security testing",
         "Set up and track authorized security testing for your AI systems.",
     ),
     "Findings": (
-        "Assessment findings",
+        "Findings",
         "Review evidence and validated observations from connected assessments.",
     ),
     "Risk Analysis": (
-        "Understand assessment risk",
+        "Risk analysis",
         "Explore risk summaries and prioritization when assessment data is available.",
     ),
     "Human Review": (
-        "Human review queue",
+        "Human review",
         "Inspect items that need a reviewer’s context and decision.",
     ),
     "Reports": (
-        "Assessment reports",
+        "Reports",
         "Organize assessment results into clear reports for your team.",
     ),
 }
@@ -55,393 +54,605 @@ st.markdown(
     """
     <style>
     :root {
-        --ps-navy: #142B4A;
-        --ps-blue: #2563EB;
-        --ps-teal: #0D9488;
-        --ps-canvas: #F4F7FB;
-        --ps-muted: #64748B;
-        --ps-line: #E2E8F0;
-        --ps-white: #FFFFFF;
+        color-scheme: light;
+        --ps-bg: #edf2f8;
+        --ps-surface: #f8faff;
+        --ps-surface-soft: #f1f5fb;
+        --ps-border: #dce4ef;
+        --ps-text: #30415b;
+        --ps-muted: #8290a4;
+        --ps-blue: #7897d0;
+        --ps-lavender: #958bc5;
+        --ps-teal: #82aaa6;
     }
 
     .stApp {
-        background: var(--ps-canvas);
-        color: var(--ps-navy);
+        background:
+            radial-gradient(ellipse at 88% 0%, rgba(197, 207, 233, .28), transparent 38%),
+            linear-gradient(145deg, #e9eff7 0%, #f1f4f9 54%, #e9eff7 100%);
+        color: var(--ps-text);
     }
-    [data-testid="stHeader"] { background: transparent; }
-    [data-testid="stSidebar"] { display: none; }
-    .block-container {
-        max-width: 1460px;
-        padding: 1.25rem 2.3rem 2.5rem;
-    }
-    h1, h2, h3 { color: var(--ps-navy); letter-spacing: -0.035em; }
-    h2 { font-size: 1.45rem !important; }
-    p, [data-testid="stCaptionContainer"] { color: var(--ps-muted); }
 
-    .topbar {
+    [data-testid="stHeader"] {
+        background: rgba(237, 242, 248, .88);
+    }
+
+    [data-testid="stSidebar"] {
+        background: #e7edf6;
+        border-right: 1px solid #d7e0ed;
+    }
+
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: .75rem;
+    }
+
+    .block-container {
+        max-width: 1560px;
+        padding: 1rem clamp(1rem, 2.2vw, 2rem) 2rem;
+    }
+
+    h1, h2, h3, h4 {
+        color: var(--ps-text);
+        letter-spacing: -.03em;
+    }
+
+    p, [data-testid="stCaptionContainer"] {
+        color: var(--ps-muted);
+    }
+
+    .ps-brand {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        padding: .35rem .35rem .95rem;
+        margin-bottom: .8rem;
+        border-bottom: 1px solid #d5dfec;
+    }
+
+    .ps-mark {
+        display: grid;
+        place-items: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: .7rem;
+        background: linear-gradient(140deg, #8da9dd, #aa9cd3);
+        box-shadow: 0 5px 14px rgba(113, 141, 189, .18);
+        color: white;
+        font-weight: 850;
+    }
+
+    .ps-brand-name {
+        color: #293952;
+        font-size: .95rem;
+        font-weight: 800;
+        letter-spacing: -.035em;
+    }
+
+    .ps-brand-name span {
+        color: #718bc4;
+    }
+
+    .ps-brand-caption {
+        margin-top: .12rem;
+        color: #8794a7;
+        font-size: .65rem;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+        display: none;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] {
+        gap: .22rem;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        margin: 0;
+        padding: .42rem .58rem;
+        border-radius: .62rem;
+        color: #687991;
+        font-size: .83rem;
+        transition: background .16s ease, color .16s ease;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+        background: #dce5f1;
+        color: #344765;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background: linear-gradient(100deg, #e2e8f6, #eeeafa);
+        box-shadow: inset 2px 0 #8d91c9;
+        color: #536da4;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label p {
+        color: inherit;
+    }
+
+    [data-testid="stSidebar"] [role="radiogroup"] input {
+        display: none;
+    }
+
+    .sidebar-status {
+        margin-top: 2rem;
+        padding: .65rem .7rem;
+        border: 1px solid #d5dfec;
+        border-radius: .68rem;
+        background: #eef3f9;
+        color: #718098;
+        font-size: .72rem;
+    }
+
+    .status-dot {
+        display: inline-block;
+        width: .46rem;
+        height: .46rem;
+        margin-right: .45rem;
+        border-radius: 50%;
+        background: #a0aabd;
+        vertical-align: middle;
+    }
+
+    .topline {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 1.5rem;
-        padding: 0.45rem 0 1rem;
-        border-bottom: 1px solid var(--ps-line);
-    }
-    .brand-lockup { display: flex; align-items: center; gap: 0.72rem; }
-    .brand-mark {
-        display: grid;
-        place-items: center;
-        width: 2.45rem;
-        height: 2.45rem;
-        border-radius: 0.8rem;
-        background: var(--ps-navy);
-        color: white;
-        font-size: 1.05rem;
-        font-weight: 800;
-        box-shadow: 0 5px 14px rgba(20, 43, 74, 0.18);
-    }
-    .brand-name {
-        color: var(--ps-navy);
-        font-size: 1.08rem;
-        line-height: 1.1;
-        font-weight: 800;
-        letter-spacing: -0.035em;
-    }
-    .brand-name span { color: var(--ps-blue); }
-    .brand-caption {
-        color: var(--ps-muted);
-        font-size: 0.68rem;
-        margin-top: 0.22rem;
-        letter-spacing: 0.02em;
-    }
-    .connection-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.48rem;
-        padding: 0.5rem 0.75rem;
-        border: 1px solid #D5E4F2;
-        border-radius: 999px;
-        background: rgba(255,255,255,0.8);
-        color: #47617D;
-        white-space: nowrap;
-        font-size: 0.75rem;
-        font-weight: 650;
-    }
-    .connection-dot {
-        width: 0.45rem;
-        height: 0.45rem;
-        background: #94A3B8;
-        border-radius: 50%;
+        gap: 1rem;
+        padding: .1rem 0 .8rem;
+        border-bottom: 1px solid #dbe3ee;
     }
 
-    div[data-testid="stRadio"] > label { display: none; }
-    div[data-testid="stRadio"] > div {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-        padding: 0.38rem;
-        border: 1px solid var(--ps-line);
-        border-radius: 0.9rem;
-        background: rgba(255,255,255,0.8);
-    }
-    div[data-testid="stRadio"] [role="radiogroup"] label {
-        min-height: 2.15rem;
-        margin: 0;
-        padding: 0.4rem 0.78rem;
-        border-radius: 0.62rem;
-        color: #52657B;
-        font-size: 0.82rem;
-        font-weight: 650;
-        transition: background 120ms ease, color 120ms ease;
-    }
-    div[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-        background: var(--ps-navy);
-        color: white;
-        box-shadow: 0 3px 9px rgba(20,43,74,0.15);
-    }
-    div[data-testid="stRadio"] [role="radiogroup"] label p { color: inherit; }
-    div[data-testid="stRadio"] input { display: none; }
-
-    .hero {
-        position: relative;
-        overflow: hidden;
-        margin: 1.65rem 0 1.65rem;
-        padding: clamp(1.5rem, 4vw, 2.55rem);
-        border: 1px solid #DCE7F3;
-        border-radius: 1.35rem;
-        background: linear-gradient(112deg, #FFFFFF 0%, #FFFFFF 62%, #EDF5FF 100%);
-        box-shadow: 0 12px 30px rgba(20,43,74,0.045);
-    }
-    .hero:after {
-        content: "";
-        position: absolute;
-        width: 17rem;
-        height: 17rem;
-        right: -6rem;
-        top: -8rem;
-        border: 1px solid rgba(37,99,235,0.1);
-        border-radius: 50%;
-        box-shadow: 0 0 0 2.3rem rgba(37,99,235,0.025), 0 0 0 4.6rem rgba(13,148,136,0.025);
-        pointer-events: none;
-    }
-    .eyebrow {
-        margin-bottom: 0.65rem;
-        color: var(--ps-teal);
-        font-size: 0.71rem;
-        font-weight: 800;
-        letter-spacing: 0.13em;
+    .page-kicker {
+        color: #8996aa;
+        font-size: .68rem;
+        font-weight: 750;
+        letter-spacing: .1em;
         text-transform: uppercase;
     }
-    .hero h1 {
-        position: relative;
-        z-index: 1;
+
+    .page-title {
+        margin-top: .15rem;
+        color: #293a54;
+        font-size: 1.12rem;
+        font-weight: 750;
+        letter-spacing: -.03em;
+    }
+
+    .page-subtitle {
+        margin-top: .12rem;
+        color: #8693a7;
+        font-size: .76rem;
+    }
+
+    .connection-tag {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        padding: .4rem .65rem;
+        border: 1px solid #d8e1ec;
+        border-radius: 999px;
+        background: #f5f8fc;
+        color: #75839a;
+        font-size: .7rem;
+        white-space: nowrap;
+    }
+
+    .connection-tag .status-dot {
         margin: 0;
-        color: var(--ps-navy);
-        font-size: clamp(2rem, 4vw, 3rem);
-        line-height: 1.08;
-        letter-spacing: -0.055em;
-        font-weight: 800;
     }
-    .hero-copy {
-        position: relative;
-        z-index: 1;
-        max-width: 720px;
-        margin: 0.75rem 0 0;
-        color: #607188;
-        font-size: 0.96rem;
-        line-height: 1.65;
-    }
+
     .section-heading {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 1rem;
-        margin: 1.8rem 0 0.9rem;
+        gap: .75rem;
+        margin: 1rem 0 .55rem;
     }
+
     .section-heading h2 {
         margin: 0;
-        color: var(--ps-navy);
-        font-size: 1.22rem;
-        font-weight: 760;
+        font-size: .94rem !important;
+        font-weight: 720;
+        letter-spacing: -.02em;
     }
-    .section-heading span { color: var(--ps-muted); font-size: 0.78rem; }
 
-    .surface-card {
-        height: 100%;
-        min-height: 155px;
-        padding: 1.25rem 1.3rem;
-        border: 1px solid var(--ps-line);
-        border-radius: 1rem;
-        background: var(--ps-white);
-        box-shadow: 0 7px 20px rgba(20,43,74,0.035);
+    .section-heading span {
+        color: #8a97aa;
+        font-size: .69rem;
     }
-    .card-kicker {
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-        color: #6B7C90;
-        font-size: 0.77rem;
+
+    .metric-card,
+    .panel-card {
+        height: 100%;
+        border: 1px solid var(--ps-border);
+        border-radius: .8rem;
+        background: linear-gradient(145deg, #f9fbff, #f1f5fb);
+        box-shadow: 0 5px 17px rgba(135, 153, 176, .08);
+        transition: border-color .18s ease, transform .18s ease;
+    }
+
+    .metric-card {
+        min-height: 102px;
+        padding: .8rem .9rem;
+    }
+
+    .panel-card {
+        min-height: 190px;
+        padding: .9rem 1rem;
+    }
+
+    .metric-card:hover,
+    .panel-card:hover {
+        transform: translateY(-1px);
+        border-color: #c5d2e5;
+    }
+
+    .metric-label {
+        color: #7d8ba1;
+        font-size: .68rem;
+        font-weight: 650;
+    }
+
+    .metric-value {
+        margin-top: .38rem;
+        color: #30425e;
+        font-size: 1.25rem;
+        font-weight: 720;
+        letter-spacing: -.02em;
+    }
+
+    .metric-note {
+        margin-top: .1rem;
+        color: #929eb0;
+        font-size: .68rem;
+        line-height: 1.4;
+    }
+
+    .panel-title {
+        color: #344660;
+        font-size: .82rem;
         font-weight: 700;
     }
-    .card-accent {
-        width: 0.48rem;
-        height: 0.48rem;
-        border-radius: 0.16rem;
-        background: var(--ps-blue);
+
+    .panel-copy {
+        margin-top: .3rem;
+        color: #8a97aa;
+        font-size: .72rem;
+        line-height: 1.45;
     }
-    .card-title {
-        margin-top: 1.1rem;
-        color: var(--ps-navy);
-        font-size: 1.03rem;
-        font-weight: 760;
-        letter-spacing: -0.02em;
+
+    .panel-empty {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        margin-top: 1rem;
+        padding: .62rem .7rem;
+        border: 1px dashed #d4deeb;
+        border-radius: .6rem;
+        background: #f5f8fc;
+        color: #8b98ab;
+        font-size: .71rem;
     }
-    .card-copy {
-        margin-top: 0.35rem;
-        color: var(--ps-muted);
-        font-size: 0.84rem;
-        line-height: 1.55;
-    }
-    .workflow-card { min-height: 142px; }
-    .workflow-number {
-        color: var(--ps-blue);
-        font-size: 0.73rem;
-        font-weight: 850;
-        letter-spacing: 0.1em;
-    }
-    .workflow-card .card-title { margin-top: 0.72rem; }
-    .empty-state {
-        padding: 2.6rem 1.4rem;
-        border: 1px dashed #C5D2E1;
-        border-radius: 1.1rem;
-        background: rgba(255,255,255,0.75);
-        text-align: center;
-    }
+
     .empty-icon {
-        display: inline-grid;
+        display: grid;
         place-items: center;
-        width: 2.65rem;
-        height: 2.65rem;
-        margin-bottom: 0.85rem;
-        border-radius: 0.85rem;
-        background: #EAF2FF;
-        color: var(--ps-blue);
-        font-size: 1rem;
-        font-weight: 850;
+        flex: none;
+        width: 1.65rem;
+        height: 1.65rem;
+        border-radius: .48rem;
+        background: #e8edf8;
+        color: #7a91c4;
+        font-weight: 750;
     }
-    .empty-title {
-        color: var(--ps-navy);
-        font-size: 1.05rem;
-        font-weight: 760;
+
+    .severity-row {
+        display: flex;
+        align-items: center;
+        gap: .55rem;
+        padding: .28rem 0;
+        color: #78879d;
+        font-size: .72rem;
     }
-    .empty-copy {
-        max-width: 560px;
-        margin: 0.4rem auto 0;
-        color: var(--ps-muted);
-        font-size: 0.87rem;
-        line-height: 1.6;
+
+    .severity-dot {
+        width: .42rem;
+        height: .42rem;
+        border-radius: 50%;
     }
-    .setup-note {
-        padding: 1rem 1.1rem;
-        border-left: 3px solid var(--ps-teal);
-        border-radius: 0 0.7rem 0.7rem 0;
-        background: #EAF8F6;
-        color: #326D68;
-        font-size: 0.83rem;
-        line-height: 1.55;
+
+    .severity-value {
+        margin-left: auto;
+        color: #9ba6b6;
     }
+
+    .backend-callout {
+        margin-top: .8rem;
+        padding: .68rem .85rem;
+        border: 1px solid #d8e1ed;
+        border-left: 3px solid #94a3cf;
+        border-radius: .25rem .65rem .65rem .25rem;
+        background: linear-gradient(100deg, #eef2fa, #f6f7fc);
+        color: #7d8ba0;
+        font-size: .72rem;
+        line-height: 1.45;
+    }
+
+    .backend-callout strong {
+        color: #50627e;
+    }
+
     .footer {
         display: flex;
         justify-content: space-between;
-        gap: 1rem;
-        margin-top: 2.6rem;
-        padding-top: 1rem;
-        border-top: 1px solid var(--ps-line);
-        color: #8190A2;
-        font-size: 0.74rem;
+        gap: .8rem;
+        margin-top: 1.5rem;
+        padding-top: .65rem;
+        border-top: 1px solid #dbe3ee;
+        color: #929db0;
+        font-size: .67rem;
     }
+
+    .stButton button {
+        border: 1px solid #d4deeb;
+        border-radius: .58rem;
+        background: #f5f8fc;
+        color: #536783;
+    }
+
+    .stButton button:hover {
+        border-color: #aebddd;
+        background: #eef2fa;
+        color: #435c89;
+    }
+
+    /* Keep existing page controls visually consistent with the light theme. */
+    [data-testid="stContainer"]:has(> div) {
+        border-color: #dce4ef !important;
+        background: #f8faff !important;
+    }
+
+    [data-testid="stTextInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stNumberInput"] input {
+        border-color: #d6e0ec;
+        background: #f8faff;
+        color: #344660;
+    }
+
+    [data-testid="stCheckbox"] label,
+    [data-testid="stRadio"] label,
+    [data-testid="stSelectbox"] label,
+    [data-testid="stTextInput"] label,
+    [data-testid="stTextArea"] label {
+        color: #536783;
+    }
+
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        border: 1px solid #dce4ef;
+        border-radius: .65rem;
+    }
+
+    hr {
+        border-color: #dbe3ee;
+    }
+
+    footer {
+        visibility: hidden;
+    }
+
     @media (max-width: 760px) {
-        .block-container { padding: 1rem 1rem 2rem; }
-        .topbar { align-items: flex-start; }
-        .connection-tag { font-size: 0.68rem; }
-        .footer { flex-direction: column; }
+        .block-container {
+            padding: 1rem .9rem 2rem;
+        }
+
+        .topline {
+            align-items: flex-start;
+        }
+
+        .connection-tag {
+            padding: .36rem .5rem;
+            font-size: .65rem;
+        }
+
+        .section-heading {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: .2rem;
+        }
+
+        .footer {
+            flex-direction: column;
+        }
     }
-    footer { visibility: hidden; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
-def section_heading(title, detail=""):
-    """Render a consistent section heading."""
+with st.sidebar:
     st.markdown(
-        f'<div class="section-heading"><h2>{title}</h2><span>{detail}</span></div>',
-        unsafe_allow_html=True,
-    )
-
-
-def empty_state(title, message, symbol="–"):
-    """Show an honest empty state while no backend is connected."""
-    st.markdown(
-        f"""
-        <div class="empty-state">
-            <div class="empty-icon">{symbol}</div>
-            <div class="empty-title">{title}</div>
-            <div class="empty-copy">{message}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def info_card(label, title, description, accent="blue", workflow=False):
-    """Render a small information card without implying live metrics."""
-    card_class = "surface-card workflow-card" if workflow else "surface-card"
-    if workflow:
-        kicker = f'<div class="workflow-number">{label}</div>'
-    else:
-        kicker = (
-            f'<div class="card-kicker"><span class="card-accent" '
-            f'style="background:{accent}"></span>{label}</div>'
-        )
-    st.markdown(
-        f"""
-        <div class="{card_class}">
-            {kicker}
-            <div class="card-title">{title}</div>
-            <div class="card-copy">{description}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-# Brand and connection state
-st.markdown(
-    """
-    <div class="topbar">
-        <div class="brand-lockup">
-            <div class="brand-mark">P</div>
+        """
+        <div class="ps-brand">
+            <div class="ps-mark">P</div>
             <div>
-                <div class="brand-name">PromptShield <span>AI</span></div>
-                <div class="brand-caption">AI security assessment platform</div>
+                <div class="ps-brand-name">PromptShield <span>AI</span></div>
+                <div class="ps-brand-caption">AI security workspace</div>
             </div>
         </div>
-        <div class="connection-tag"><span class="connection-dot"></span>Backend not connected</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    selected_section = st.radio(
+        "Workspace navigation",
+        NAV_ITEMS,
+        format_func=lambda item: {
+            "Overview": "\u25c8  Overview",
+            "Security Testing": "\u2311  Security Testing",
+            "Findings": "\u2691  Findings",
+            "Risk Analysis": "\u25c9  Risk Analysis",
+            "Human Review": "\u25ce  Human Review",
+            "Reports": "\u25a4  Reports",
+        }[item],
+        label_visibility="collapsed",
+        key="promptshield_navigation",
+    )
+
+    st.markdown(
+        '<div class="sidebar-status">'
+        '<span class="status-dot"></span>Backend not connected'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+page_title, page_copy = PAGE_DETAILS[selected_section]
+
+st.markdown(
+    f"""
+    <div class="topline">
+        <div>
+            <div class="page-kicker">PromptShield AI / {selected_section}</div>
+            <div class="page-title">{page_title}</div>
+            <div class="page-subtitle">{page_copy}</div>
+        </div>
+        <div class="connection-tag">
+            <span class="status-dot"></span>Backend not connected
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# Compact top-level navigation keeps the full canvas available for the workspace.
-selected_section = st.radio(
-    "Workspace navigation",
-    NAV_ITEMS,
-    horizontal=True,
-    label_visibility="collapsed",
-    key="promptshield_navigation",
-)
 
-page_title, page_copy = PAGE_DETAILS[selected_section]
-st.markdown(
-    f"""
-    <section class="hero">
-        <div class="eyebrow">Security workspace / {selected_section}</div>
-        <h1>{page_title}</h1>
-        <p class="hero-copy">{page_copy}</p>
-    </section>
-    """,
-    unsafe_allow_html=True,
-)
+def section_heading(title, detail=""):
+    """Render a compact section heading."""
+    st.markdown(
+        f'<div class="section-heading"><h2>{title}</h2>'
+        f"<span>{detail}</span></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def metric_card(label, accent):
+    """Render an unpopulated metric without implying a real result."""
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-label">
+                <span style="color:{accent}">&#9679;</span>&nbsp; {label}
+            </div>
+            <div class="metric-value">--</div>
+            <div class="metric-note">Awaiting backend connection</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def panel_card(title, copy, empty_message):
+    """Render an honest empty panel for unavailable backend data."""
+    st.markdown(
+        f"""
+        <div class="panel-card">
+            <div class="panel-title">{title}</div>
+            <div class="panel-copy">{copy}</div>
+            <div class="panel-empty">
+                <span class="empty-icon">&middot;</span>{empty_message}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 if selected_section == "Overview":
-    section_heading("Workspace at a glance", "Data will appear when a backend is connected")
-    overview_columns = st.columns(3, gap="medium")
-    overview_cards = [
-        ("ASSESSMENTS", "No assessment data", "Connect an assessment source to view testing activity.", "#2563EB"),
-        ("FINDINGS", "No findings data", "Validated observations will be available here.", "#0D9488"),
-        ("HUMAN REVIEW", "No review data", "Items that need reviewer attention will appear here.", "#7290C4"),
-    ]
-    for column, card in zip(overview_columns, overview_cards):
-        with column:
-            info_card(*card)
+    section_heading("Security overview", "Workspace snapshot")
 
-    section_heading("A clear path from testing to action", "Assessment workflow")
-    workflow_columns = st.columns(4, gap="medium")
-    workflow_items = [
-        ("01 / SCOPE", "Configure", "Define the system and assessment scope."),
-        ("02 / TEST", "Assess", "Run approved checks against the AI system."),
-        ("03 / REVIEW", "Validate", "Review evidence and confirm observations."),
-        ("04 / SHARE", "Report", "Communicate outcomes in a clear report."),
+    metric_columns = st.columns(4, gap="small")
+    metrics = [
+        ("TOTAL ASSESSMENTS", "#7897d0"),
+        ("TOTAL FINDINGS", "#958bc5"),
+        ("CRITICAL FINDINGS", "#b28da0"),
+        ("PENDING REVIEWS", "#82aaa6"),
     ]
-    for column, (step, title, description) in zip(workflow_columns, workflow_items):
+
+    for column, (label, accent) in zip(metric_columns, metrics):
         with column:
-            info_card(step, title, description, workflow=True)
+            metric_card(label, accent)
+
+    section_heading("Security activity", "Assessment activity and risk")
+
+    activity_column, risk_column = st.columns([1.55, 1], gap="medium")
+
+    with activity_column:
+        panel_card(
+            "Assessment activity",
+            "Assessment runs over time, based on connected workspace records.",
+            "Activity chart will appear when assessment data is available",
+        )
+
+    with risk_column:
+        st.markdown(
+            """
+            <div class="panel-card">
+                <div class="panel-title">Security risk overview</div>
+                <div class="panel-copy">Findings grouped by severity</div>
+                <div style="margin-top:.72rem">
+                    <div class="severity-row">
+                        <span class="severity-dot" style="background:#bd9cac"></span>
+                        Critical <span class="severity-value">--</span>
+                    </div>
+                    <div class="severity-row">
+                        <span class="severity-dot" style="background:#c9a58c"></span>
+                        High <span class="severity-value">--</span>
+                    </div>
+                    <div class="severity-row">
+                        <span class="severity-dot" style="background:#c8ba8d"></span>
+                        Medium <span class="severity-value">--</span>
+                    </div>
+                    <div class="severity-row">
+                        <span class="severity-dot" style="background:#8eafa7"></span>
+                        Low <span class="severity-value">--</span>
+                    </div>
+                </div>
+                <div class="metric-note">Awaiting backend connection</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    section_heading("Recent activity", "Latest assessment and finding records")
+
+    assessment_column, finding_column = st.columns(2, gap="medium")
+
+    with assessment_column:
+        panel_card(
+            "Recent security assessments",
+            "Assessment name · target mode · date · status.",
+            "No assessment records available",
+        )
+
+    with finding_column:
+        panel_card(
+            "Recent findings",
+            "Finding title · severity · status.",
+            "No finding records available",
+        )
 
     st.markdown(
-        '<div class="setup-note" style="margin-top:1.25rem">This workspace is a frontend preview. '
-        'Assessment activity, findings, and risk summaries are not yet connected.</div>',
+        """
+        <div class="backend-callout">
+            <strong>Backend not connected.</strong>
+            Dashboard metrics, charts, assessments, and findings will populate
+            from connected service data.
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
@@ -460,11 +671,12 @@ elif selected_section == "Human Review":
 elif selected_section == "Reports":
     render_reports()
 
+
 st.markdown(
     """
     <div class="footer">
         <span>PromptShield AI · Security assessment workspace</span>
-        <span>Frontend foundation</span>
+        <span>Frontend preview</span>
     </div>
     """,
     unsafe_allow_html=True,
