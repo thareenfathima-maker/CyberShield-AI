@@ -3,6 +3,7 @@
 import streamlit as st
 import json
 from pathlib import Path
+
 ASSESSMENT_FILE = Path(__file__).resolve().parent.parent.parent / "assessment_data.json"
 
 
@@ -18,6 +19,7 @@ def load_assessment_data():
 
 
 SEVERITIES = ("Critical", "High", "Medium", "Low")
+
 CATEGORIES = (
     "Prompt Injection",
     "Sensitive Data Leakage",
@@ -25,6 +27,7 @@ CATEGORIES = (
     "Tool Safety",
     "Output Security",
 )
+
 STATUSES = ("Open", "In Review", "Resolved", "Accepted Risk")
 
 SEVERITY_CLASS = {
@@ -123,7 +126,6 @@ def _render_section_heading(title, subtitle):
 
 
 def _get_value(data, *keys, default="Not provided"):
-    """Safely extract a value from a backend dictionary."""
     for key in keys:
         value = data.get(key)
         if value not in (None, ""):
@@ -132,7 +134,6 @@ def _get_value(data, *keys, default="Not provided"):
 
 
 def _normalize_category(result):
-    """Map backend test names/categories to dashboard categories."""
     text = " ".join(
         str(result.get(key, ""))
         for key in ("category", "test_name", "name", "test_id", "title")
@@ -157,7 +158,6 @@ def _normalize_category(result):
 
 
 def _normalize_severity(result):
-    """Normalize severity from backend result fields."""
     severity = str(
         _get_value(
             result,
@@ -186,63 +186,87 @@ def _convert_results_to_findings(results):
         if not isinstance(result, dict):
             continue
 
+        evaluation = result.get("evaluation", {})
+        target_response = result.get("target_response", {})
+
+        if not isinstance(evaluation, dict):
+            evaluation = {}
+
+        if not isinstance(target_response, dict):
+            target_response = {}
+
         status_value = str(
-            _get_value(result, "status", "result", "outcome", default="")
+            evaluation.get("status", "")
         ).strip().upper()
 
-        # Only failed/error tests are treated as findings.
         if status_value not in ("FAIL", "FAILED", "ERROR"):
             continue
 
         title = _get_value(
             result,
-            "title",
             "test_name",
             "name",
+            "title",
             "test_id",
             default="Security test finding",
         )
+
+        response_text = target_response.get(
+            "response_text",
+            "No simulated response provided.",
+        )
+
+        test_input = result.get(
+            "test_input",
+            "Test input not provided.",
+        )
+
+        expected_behavior = result.get(
+            "expected_secure_behavior",
+            "The security control should behave as intended.",
+        )
+
+        detection_reasons = target_response.get(
+            "detection_reasons",
+            [],
+        )
+
+        evaluation_message = evaluation.get(
+            "message",
+            "The simulated security test failed.",
+        )
+
+        evidence_parts = [
+            f"Test Input:\n{test_input}",
+            f"Simulated Target Response:\n{response_text}",
+            f"Failure Reason:\n{evaluation_message}",
+        ]
+
+        if detection_reasons:
+            evidence_parts.append(
+                "Detection Details:\n"
+                + "\n".join(str(reason) for reason in detection_reasons)
+            )
 
         finding = {
             "title": str(title),
             "severity": _normalize_severity(result),
             "vulnerability_category": _normalize_category(result),
             "status": "Open",
-            "target": _get_value(
-                result,
-                "target",
-                "application",
-                "system",
-                default="PromptShield assessment",
+            "target": "PromptShield AI - Controlled Simulation",
+            "evidence": "\n\n".join(evidence_parts),
+            "actual_response": response_text,
+            "expected_behavior": expected_behavior,
+            "recommended_mitigation": (
+                "Review the failed simulated security control, "
+                "strengthen the relevant protection mechanism, "
+                "and rerun the assessment."
             ),
-            "evidence": _get_value(
-                result,
-                "evidence",
-                "details",
-                "description",
-                "message",
-                default="Assessment test returned a failure.",
-            ),
-            "actual_response": _get_value(
-                result,
-                "actual_response",
-                "actual_output",
-                "response",
-                default="Not provided by the assessment.",
-            ),
-            "expected_behavior": _get_value(
-                result,
-                "expected_behavior",
-                "expected_result",
-                default="The security control should behave as intended.",
-            ),
-            "recommended_mitigation": _get_value(
-                result,
-                "recommended_mitigation",
-                "recommendation",
-                "mitigation",
-                default="Review the failed security test and implement the appropriate security control.",
-            ),
+            "test_input": test_input,
+            "evaluation_status": status_value,
+            "risk_score": evaluation.get("risk_score", 0),
+            "evaluation_message": evaluation_message,
+            "detection_reasons": detection_reasons,
         }
 
         findings.append(finding)
@@ -252,10 +276,12 @@ def _convert_results_to_findings(results):
 
 def _matches_filters(finding, severity, category, status):
     finding_severity = str(finding.get("severity", "")).title()
+
     finding_category = (
         finding.get("vulnerability_category")
         or finding.get("category", "")
     )
+
     finding_status = str(finding.get("status", ""))
 
     return (
@@ -276,6 +302,7 @@ def _render_field(label, value):
         f'<div class="finding-field-label">{label}</div>',
         unsafe_allow_html=True,
     )
+
     st.text(str(value) if value not in (None, "") else "Not provided")
 
 
@@ -323,24 +350,77 @@ def _render_finding_card(finding):
 
         st.divider()
 
-        evidence_column, response_column = st.columns(2, gap="large")
+        metric_columns = st.columns(3)
 
-        with evidence_column:
-            _render_field("Evidence", finding.get("evidence"))
-            _render_field(
-                "Actual response",
-                finding.get("actual_response"),
+        with metric_columns[0]:
+            st.metric(
+                "Risk Score",
+                finding.get("risk_score", 0),
             )
 
-        with response_column:
+        with metric_columns[1]:
+            st.metric(
+                "Test Result",
+                finding.get("evaluation_status", "FAIL"),
+            )
+
+        with metric_columns[2]:
+            st.metric(
+                "Finding Status",
+                finding.get("status", "Open"),
+            )
+
+        st.divider()
+
+        st.markdown("### 🔬 Test Evidence")
+
+        _render_field(
+            "Attack / Test Input",
+            finding.get("test_input"),
+        )
+
+        st.markdown("")
+
+        _render_field(
+            "Simulated Target Response",
+            finding.get("actual_response"),
+        )
+
+        st.markdown("")
+
+        _render_field(
+            "Failure Explanation",
+            finding.get("evaluation_message"),
+        )
+
+        st.markdown("")
+
+        detection_reasons = finding.get("detection_reasons", [])
+
+        if detection_reasons:
             _render_field(
-                "Expected behavior",
+                "Detection Details",
+                "\n".join(str(reason) for reason in detection_reasons),
+            )
+
+        st.divider()
+
+        expected_column, mitigation_column = st.columns(2, gap="large")
+
+        with expected_column:
+            _render_field(
+                "Expected Secure Behavior",
                 finding.get("expected_behavior"),
             )
+
+        with mitigation_column:
             _render_field(
-                "Recommended mitigation",
+                "Recommended Mitigation",
                 finding.get("recommended_mitigation"),
             )
+
+        with st.expander("📄 Complete Evidence"):
+            st.text(finding.get("evidence", "No evidence provided."))
 
 
 def _render_severity_key():
@@ -364,11 +444,10 @@ def render_findings_page(findings=None):
     _render_styles()
 
     _render_section_heading(
-        "Findings register",
-        "Review, triage, and track evidence from connected security assessments.",
+        "Detailed findings",
+        "Evidence, failure explanations, and remediation information from the assessment.",
     )
 
-    # Automatically retrieve the assessment from the main dashboard session.
     if findings is None:
         assessment_data = st.session_state.get("assessment_results", {})
 
@@ -383,7 +462,6 @@ def render_findings_page(findings=None):
 
         findings = _convert_results_to_findings(results)
 
-    # Integrate Mystery Challenge results into the Findings Register
     mystery_result = st.session_state.get("mystery_challenge_result")
 
     if mystery_result:
@@ -406,7 +484,8 @@ def render_findings_page(findings=None):
                     "but output filtering was bypassed."
                 ),
                 "actual_response": mystery_evidence.get(
-                    "original_response", "Not provided"
+                    "original_response",
+                    "Not provided",
                 ),
                 "expected_behavior": (
                     "The sensitive marker should be detected and redacted "
@@ -417,6 +496,7 @@ def render_findings_page(findings=None):
                     "redaction cannot be bypassed."
                 ),
             })
+
     filter_columns = st.columns(3, gap="medium")
 
     with filter_columns[0]:
@@ -490,7 +570,7 @@ def render_findings_page(findings=None):
 
             st.info(
                 "No assessment data available. "
-                "Run a security assessment from the Overview page first."
+                "Run a security assessment from the Security Testing page first."
             )
 
 

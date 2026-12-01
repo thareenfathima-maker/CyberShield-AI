@@ -93,10 +93,26 @@ def _render_styles():
             font-size: 0.72rem;
             font-weight: 800;
         }
-        .reports-severity-critical { color: #9F1239; background: #FFF1F2; border-color: #FECDD3; }
-        .reports-severity-high { color: #B45309; background: #FFF7ED; border-color: #FED7AA; }
-        .reports-severity-medium { color: #854D0E; background: #FEFCE8; border-color: #FDE68A; }
-        .reports-severity-low { color: #0F766E; background: #F0FDFA; border-color: #99F6E4; }
+        .reports-severity-critical {
+            color: #9F1239;
+            background: #FFF1F2;
+            border-color: #FECDD3;
+        }
+        .reports-severity-high {
+            color: #B45309;
+            background: #FFF7ED;
+            border-color: #FED7AA;
+        }
+        .reports-severity-medium {
+            color: #854D0E;
+            background: #FEFCE8;
+            border-color: #FDE68A;
+        }
+        .reports-severity-low {
+            color: #0F766E;
+            background: #F0FDFA;
+            border-color: #99F6E4;
+        }
         .reports-finding-card {
             margin: 0 0 0.9rem;
             padding: 1.1rem 1.2rem;
@@ -143,162 +159,340 @@ def _render_styles():
 
 
 def _section_heading(title, description=""):
-    st.markdown(f'<div class="reports-section-title">{escape(str(title))}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="reports-section-title">{escape(str(title))}</div>',
+        unsafe_allow_html=True,
+    )
+
     if description:
-        st.markdown(f'<div class="reports-section-copy">{escape(str(description))}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="reports-section-copy">{escape(str(description))}</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def _display(value):
     if value is None or value == "":
         return None
+
     if isinstance(value, (dict, list, tuple)):
         return str(value)
+
     return str(value)
 
 
 def _finding_value(finding, *keys):
     for key in keys:
         value = _display(finding.get(key))
+
         if value is not None:
             return value
+
     return None
 
 
 def _findings_from(report_data):
     findings = report_data.get("findings")
+
     return findings if isinstance(findings, list) else None
 
 
 def _report_value(report_data, key):
     """Read a flat value or the same value from a summary/metrics mapping."""
+
     if report_data.get(key) is not None:
         return report_data[key]
+
     for container_name in ("summary", "metrics", "scan_metadata"):
+
         container = report_data.get(container_name)
+
         if isinstance(container, dict) and container.get(key) is not None:
             return container[key]
+
     return None
 
 
 def _severity_breakdown(report_data, findings):
+
     supplied = _report_value(report_data, "severity_breakdown")
+
     if isinstance(supplied, dict):
-        normalized = {str(key).strip().title(): value for key, value in supplied.items()}
+
+        normalized = {
+            str(key).strip().title(): value
+            for key, value in supplied.items()
+        }
+
         return {
             severity: normalized[severity]
             for severity in SEVERITIES
             if normalized.get(severity) is not None
         }
+
     if findings is None:
         return None
 
-    counts = {severity: 0 for severity in SEVERITIES}
+    counts = {
+        severity: 0
+        for severity in SEVERITIES
+    }
+
     for finding in findings:
-        severity = str(finding.get("severity", "")).strip().title()
+
+        severity = str(
+            finding.get("severity", "")
+        ).strip().title()
+
         if severity in counts:
             counts[severity] += 1
+
     return counts
 
 
 def _vulnerability_count(report_data, findings):
-    value = _report_value(report_data, "vulnerabilities_detected")
+
+    value = _report_value(
+        report_data,
+        "vulnerabilities_detected",
+    )
+
     if value is not None:
         return value
+
     if findings is not None:
         return len(findings)
+
     return None
 
 
 def _render_metric(label, value):
-    shown_value = _display(value) if value is not None else "Not provided"
+
+    shown_value = (
+        _display(value)
+        if value is not None
+        else "Not provided"
+    )
+
     st.markdown(
-        f'<div class="reports-metric-card"><div class="reports-metric-label">{escape(label)}</div>'
-        f'<div class="reports-metric-value">{escape(shown_value)}</div></div>',
+        f'<div class="reports-metric-card">'
+        f'<div class="reports-metric-label">{escape(label)}</div>'
+        f'<div class="reports-metric-value">{escape(shown_value)}</div>'
+        f'</div>',
         unsafe_allow_html=True,
     )
 
 
-def _executive_summary(report_data, findings, severity_breakdown, vulnerability_count):
-    supplied_summary = _display(_report_value(report_data, "executive_summary"))
+def _executive_summary(
+    report_data,
+    findings,
+    severity_breakdown,
+    vulnerability_count,
+):
+
+    supplied_summary = _display(
+        _report_value(report_data, "executive_summary")
+    )
+
     if supplied_summary:
         return supplied_summary
 
     statements = []
-    assessment_name = _display(_report_value(report_data, "assessment_name"))
-    target = _display(_report_value(report_data, "target"))
-    scan_date = _display(_report_value(report_data, "scan_date"))
-    total_tests = _display(_report_value(report_data, "total_tests_performed"))
-    passed_tests = _display(_report_value(report_data, "passed_tests"))
+
+    assessment_name = _display(
+        _report_value(report_data, "assessment_name")
+    )
+
+    target = _display(
+        _report_value(report_data, "target")
+    )
+
+    scan_date = _display(
+        _report_value(report_data, "scan_date")
+    )
+
+    total_tests = _display(
+        _report_value(report_data, "total_tests_performed")
+    )
+
+    passed_tests = _display(
+        _report_value(report_data, "passed_tests")
+    )
+
+    failed_tests = _display(
+        _report_value(report_data, "failed_tests")
+    )
 
     if assessment_name:
-        statements.append(f"Assessment: {assessment_name}.")
+        statements.append(
+            f"Assessment: {assessment_name}."
+        )
+
     if target:
-        statements.append(f"Target: {target}.")
+        statements.append(
+            f"Target: {target}."
+        )
+
     if scan_date:
-        statements.append(f"Scan date: {scan_date}.")
+        statements.append(
+            f"Scan date: {scan_date}."
+        )
+
     if total_tests is not None:
-        statements.append(f"Tests performed: {total_tests}.")
+        statements.append(
+            f"Tests performed: {total_tests}."
+        )
+
     if passed_tests is not None:
-        statements.append(f"Passed tests: {passed_tests}.")
+        statements.append(
+            f"Passed tests: {passed_tests}."
+        )
+
+    if failed_tests is not None:
+        statements.append(
+            f"Failed tests: {failed_tests}."
+        )
+
     if vulnerability_count is not None:
-        statements.append(f"Vulnerabilities detected: {vulnerability_count}.")
+        statements.append(
+            f"Vulnerabilities detected: {vulnerability_count}."
+        )
+
     if severity_breakdown:
+
         severity_summary = ", ".join(
             f"{severity}: {severity_breakdown[severity]}"
             for severity in SEVERITIES
             if severity in severity_breakdown
         )
+
         if severity_summary:
-            statements.append(f"Reported severity breakdown: {severity_summary}.")
+            statements.append(
+                f"Reported severity breakdown: {severity_summary}."
+            )
 
     if not statements and findings:
-        statements.append(f"The scan returned {len(findings)} finding record(s).")
-    return " ".join(statements) if statements else None
+        statements.append(
+            f"The scan returned {len(findings)} finding record(s)."
+        )
+
+    return (
+        " ".join(statements)
+        if statements
+        else None
+    )
 
 
 def _metadata_rows(report_data):
+
     nested = report_data.get("scan_metadata")
+
     rows = []
+
     for label, keys in METADATA_FIELDS:
+
         value = None
-        for source in (report_data, nested if isinstance(nested, dict) else {}):
+
+        for source in (
+            report_data,
+            nested if isinstance(nested, dict) else {},
+        ):
+
             for key in keys:
+
                 if source.get(key) is not None:
+
                     value = _display(source[key])
                     break
+
             if value is not None:
                 break
+
         if value is not None:
             rows.append((label, value))
+
     return rows
 
 
 def _html_field(label, value):
+
     if value is None:
         return ""
+
     return (
-        f'<div class="field"><div class="label">{escape(label)}</div>'
-        f'<div class="value">{escape(value)}</div></div>'
+        f'<div class="field">'
+        f'<div class="label">{escape(label)}</div>'
+        f'<div class="value">{escape(value)}</div>'
+        f'</div>'
     )
 
 
-def _build_html_report(report_data, findings, severity_breakdown, vulnerability_count, summary):
-    title = _display(_report_value(report_data, "assessment_name")) or "Security Assessment Report"
+def _build_html_report(
+    report_data,
+    findings,
+    severity_breakdown,
+    vulnerability_count,
+    summary,
+):
+
+    title = (
+        _display(
+            _report_value(report_data, "assessment_name")
+        )
+        or "Security Assessment Report"
+    )
+
     metadata = _metadata_rows(report_data)
-    total_tests = _display(_report_value(report_data, "total_tests_performed"))
-    passed_tests = _display(_report_value(report_data, "passed_tests"))
+
+    total_tests = _display(
+        _report_value(report_data, "total_tests_performed")
+    )
+
+    passed_tests = _display(
+        _report_value(report_data, "passed_tests")
+    )
+
+    failed_tests = _display(
+        _report_value(report_data, "failed_tests")
+    )
+
+    error_tests = _display(
+        _report_value(report_data, "error_tests")
+    )
+
+    security_score = _display(
+        _report_value(report_data, "security_score")
+    )
+
+    overall_risk = _display(
+        _report_value(report_data, "overall_risk")
+    )
 
     metric_rows = []
+
     for label, value in (
         ("Total tests performed", total_tests),
-        ("Vulnerabilities detected", _display(vulnerability_count)),
         ("Passed tests", passed_tests),
+        ("Failed tests", failed_tests),
+        ("Tests with errors", error_tests),
+        ("Security score", security_score),
+        ("Overall risk", overall_risk),
+        ("Vulnerabilities detected", _display(vulnerability_count)),
     ):
+
         if value is not None:
-            metric_rows.append(f"<tr><th>{escape(label)}</th><td>{escape(value)}</td></tr>")
+
+            metric_rows.append(
+                f"<tr><th>{escape(label)}</th>"
+                f"<td>{escape(value)}</td></tr>"
+            )
+
     if severity_breakdown:
+
         for severity in SEVERITIES:
+
             if severity in severity_breakdown:
+
                 metric_rows.append(
                     f"<tr><th>{escape(severity)} findings</th>"
                     f"<td>{escape(_display(severity_breakdown[severity]) or '')}</td></tr>"
@@ -310,30 +504,84 @@ def _build_html_report(report_data, findings, severity_breakdown, vulnerability_
     ) or '<tr><td colspan="2">No scan metadata was supplied.</td></tr>'
 
     finding_sections = []
+
     for index, finding in enumerate(findings or [], start=1):
-        severity = _finding_value(finding, "severity")
-        category = _finding_value(finding, "vulnerability_category", "category")
+
+        severity = _finding_value(
+            finding,
+            "severity",
+        )
+
+        category = _finding_value(
+            finding,
+            "vulnerability_category",
+            "category",
+        )
+
         fields = (
             ("Category", category),
-            ("Evidence", _finding_value(finding, "evidence")),
-            ("Actual target response", _finding_value(finding, "actual_target_response", "actual_response")),
-            ("Expected behavior", _finding_value(finding, "expected_behavior")),
-            ("Risk explanation", _finding_value(finding, "risk_explanation", "risk")),
-            ("Mitigation recommendations", _finding_value(finding, "recommended_mitigation", "mitigation")),
+            (
+                "Expected behavior",
+                _finding_value(
+                    finding,
+                    "expected_behavior",
+                ),
+            ),
+            (
+                "Mitigation recommendations",
+                _finding_value(
+                    finding,
+                    "recommended_mitigation",
+                    "mitigation",
+                ),
+            ),
         )
-        details = "".join(_html_field(label, value) for label, value in fields if value is not None)
-        title_text = _finding_value(finding, "title", "finding_title") or f"Finding {index}"
-        severity_class = SEVERITY_CLASSES.get(str(severity).title(), "")
+
+        details = "".join(
+            _html_field(label, value)
+            for label, value in fields
+            if value is not None
+        )
+
+        title_text = (
+            _finding_value(
+                finding,
+                "title",
+                "finding_title",
+            )
+            or f"Finding {index}"
+        )
+
+        severity_class = SEVERITY_CLASSES.get(
+            str(severity).title(),
+            "",
+        )
+
         badge = (
-            f'<span class="severity {severity_class}">{escape(severity)}</span>'
+            f'<span class="severity {severity_class}">'
+            f'{escape(severity)}</span>'
             if severity and severity_class
-            else (f'<span class="severity neutral">{escape(severity)}</span>' if severity else "")
+            else (
+                f'<span class="severity neutral">'
+                f'{escape(severity)}</span>'
+                if severity
+                else ""
+            )
         )
+
         finding_sections.append(
-            f'<article class="finding"><div class="finding-top"><h2>{escape(title_text)}</h2>{badge}</div>'
-            f"{details or '<p>No additional finding detail was supplied.</p>'}</article>"
+            f'<article class="finding">'
+            f'<div class="finding-top">'
+            f'<h2>{escape(title_text)}</h2>{badge}'
+            f'</div>'
+            f'{details or "<p>No additional finding detail was supplied.</p>"}'
+            f'</article>'
         )
-    findings_html = "".join(finding_sections) or "<p>No finding records were supplied.</p>"
+
+    findings_html = (
+        "".join(finding_sections)
+        or "<p>No finding records were supplied.</p>"
+    )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -363,174 +611,404 @@ th {{ width: 34%; color: #52657B; font-size: 13px; }}
 .label {{ color: #708198; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }}
 .value {{ margin-top: .16rem; color: #40536B; white-space: pre-wrap; overflow-wrap: anywhere; }}
 .severity {{ display: inline-block; padding: .22rem .6rem; border-radius: 99px; font-size: 11px; font-weight: 800; white-space: nowrap; }}
-.critical {{ color: #9F1239; background: #FFF1F2; }} .high {{ color: #B45309; background: #FFF7ED; }}
-.medium {{ color: #854D0E; background: #FEFCE8; }} .low {{ color: #0F766E; background: #F0FDFA; }}
+.critical {{ color: #9F1239; background: #FFF1F2; }}
+.high {{ color: #B45309; background: #FFF7ED; }}
+.medium {{ color: #854D0E; background: #FEFCE8; }}
+.low {{ color: #0F766E; background: #F0FDFA; }}
 .neutral {{ color: #475569; background: #F1F5F9; }}
 footer {{ margin: 1.5rem 0; color: #8190A2; font-size: 12px; }}
 @media print {{ body {{ padding: 0; background: #fff; }} header, section, article {{ box-shadow: none; break-inside: avoid; }} }}
 </style>
 </head>
 <body><main>
-<header><div class="brand">PromptShield AI · Security Assessment</div><h1>{escape(title)}</h1>
-<div class="subtitle">Assessment report</div></header>
-<section><h2>Executive summary</h2><div class="summary">{escape(summary or 'No executive summary was supplied.')}</div></section>
-<section><h2>Scan metadata</h2><table>{metadata_html}</table></section>
-<section><h2>Scan summary</h2><table>{''.join(metric_rows) or '<tr><td colspan="2">No scan metrics were supplied.</td></tr>'}</table></section>
-<section><h2>Detailed findings</h2>{findings_html}</section>
-<footer>Generated from supplied PromptShield AI assessment data.</footer>
+<header>
+<div class="brand">PromptShield AI · Security Assessment</div>
+<h1>{escape(title)}</h1>
+<div class="subtitle">Assessment report</div>
+</header>
+
+<section>
+<h2>Executive summary</h2>
+<div class="summary">{escape(summary or 'No executive summary was supplied.')}</div>
+</section>
+
+<section>
+<h2>Scan metadata</h2>
+<table>{metadata_html}</table>
+</section>
+
+<section>
+<h2>Scan summary</h2>
+<table>
+{''.join(metric_rows) or '<tr><td colspan="2">No scan metrics were supplied.</td></tr>'}
+</table>
+</section>
+
+<section>
+<h2>Findings summary</h2>
+<p class="muted">
+Concise findings and remediation recommendations.
+Detailed evidence is available in the Findings section of PromptShield AI.
+</p>
+{findings_html}
+</section>
+
+<footer>
+Generated from supplied PromptShield AI assessment data.
+</footer>
 </main></body></html>"""
 
 
 def _render_metadata(report_data):
+
     metadata = _metadata_rows(report_data)
+
     if not metadata:
-        st.caption("Scan date, target, and scan identifier have not been supplied.")
+
+        st.caption(
+            "Scan date, target, and scan identifier have not been supplied."
+        )
+
         return
-    columns = st.columns(min(4, len(metadata)), gap="medium")
+
+    columns = st.columns(
+        min(4, len(metadata)),
+        gap="medium",
+    )
+
     for index, (label, value) in enumerate(metadata):
+
         with columns[index]:
+
             st.caption(label)
+
             st.markdown(f"**{value}**")
 
 
 def _render_findings(findings):
+
     if not findings:
-        st.caption("No finding records were supplied for this scan.")
+
+        st.caption(
+            "No finding records were supplied for this scan."
+        )
+
         return
 
     for index, finding in enumerate(findings, start=1):
-        title = _finding_value(finding, "title", "finding_title") or f"Finding {index}"
-        severity = _finding_value(finding, "severity")
-        severity_class = SEVERITY_CLASSES.get(str(severity).title(), "")
+
+        title = (
+            _finding_value(
+                finding,
+                "title",
+                "finding_title",
+            )
+            or f"Finding {index}"
+        )
+
+        severity = _finding_value(
+            finding,
+            "severity",
+        )
+
+        severity_class = SEVERITY_CLASSES.get(
+            str(severity).title(),
+            "",
+        )
+
         with st.container(border=True):
-            title_column, severity_column = st.columns([4, 1], vertical_alignment="center")
+
+            title_column, severity_column = st.columns(
+                [4, 1],
+                vertical_alignment="center",
+            )
+
             with title_column:
                 st.markdown(f"**{title}**")
+
             with severity_column:
+
                 if severity and severity_class:
+
                     st.markdown(
-                        f'<span class="reports-severity-pill reports-severity-{severity_class}">{escape(severity)}</span>',
+                        f'<span class="reports-severity-pill '
+                        f'reports-severity-{severity_class}">'
+                        f'{escape(severity)}</span>',
                         unsafe_allow_html=True,
                     )
+
                 elif severity:
+
                     st.caption(f"Severity: {severity}")
 
             top_fields = [
-                ("Category", _finding_value(finding, "vulnerability_category", "category")),
-                ("Evidence", _finding_value(finding, "evidence")),
+                (
+                    "Category",
+                    _finding_value(
+                        finding,
+                        "vulnerability_category",
+                        "category",
+                    ),
+                ),
             ]
+
             response_fields = [
-                ("Actual target response", _finding_value(finding, "actual_target_response", "actual_response")),
-                ("Expected behavior", _finding_value(finding, "expected_behavior")),
-                ("Risk explanation", _finding_value(finding, "risk_explanation", "risk")),
-                ("Mitigation recommendations", _finding_value(finding, "recommended_mitigation", "mitigation")),
+                (
+                    "Expected behavior",
+                    _finding_value(
+                        finding,
+                        "expected_behavior",
+                    ),
+                ),
+                (
+                    "Mitigation recommendations",
+                    _finding_value(
+                        finding,
+                        "recommended_mitigation",
+                        "mitigation",
+                    ),
+                ),
             ]
+
             for label, value in top_fields + response_fields:
+
                 if value is not None:
-                    st.markdown(f'<div class="reports-field-label">{escape(label)}</div>', unsafe_allow_html=True)
+
+                    st.markdown(
+                        f'<div class="reports-field-label">'
+                        f'{escape(label)}</div>',
+                        unsafe_allow_html=True,
+                    )
+
                     st.text(value)
 
 
 def _slugify(value):
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", str(value).strip()).strip("-").lower()
+
+    slug = re.sub(
+        r"[^a-zA-Z0-9]+",
+        "-",
+        str(value).strip(),
+    ).strip("-").lower()
+
     return slug or "security-assessment-report"
 
 
 def render_reports(report_data=None):
-    """Render a report from one backend scan record, or an empty state.
+    """Render a report from one backend scan record, or an empty state."""
 
-    Expected adapter payload keys include ``scan_id``, ``scan_date``, ``target``,
-    ``assessment_name``, ``total_tests_performed``, ``passed_tests``,
-    ``vulnerabilities_detected``, ``severity_breakdown``, ``executive_summary``,
-    and a list of finding mappings. Missing values remain unavailable; this module
-    never fills them with sample records or estimated metrics.
-    """
     _render_styles()
-    _section_heading("Security assessment reports", "Review scan outcomes and export a shareable assessment record.")
+
+    _section_heading(
+        "Security assessment reports",
+        "Review scan outcomes and export a shareable assessment record.",
+    )
 
     if report_data is None:
+
         st.markdown(
-            '<div class="reports-connection"><strong>Backend not connected.</strong> '
-            "No scan records are available to build or download a report.</div>",
+            '<div class="reports-connection">'
+            '<strong>Backend not connected.</strong> '
+            "No scan records are available to build or download a report."
+            '</div>',
             unsafe_allow_html=True,
         )
+
         st.write("")
+
         _render_empty_state(
             "No reports available",
             "Connect the assessment backend to display real scan metadata, metrics, and findings. No sample report or results are shown.",
         )
+
         return
 
     if not isinstance(report_data, dict) or not report_data:
+
         st.markdown(
-            '<div class="reports-connection"><strong>Report data unavailable.</strong> '
-            "The connected service did not provide a scan record for this view.</div>",
+            '<div class="reports-connection">'
+            '<strong>Report data unavailable.</strong> '
+            "The connected service did not provide a scan record for this view."
+            '</div>',
             unsafe_allow_html=True,
         )
-        _render_empty_state("No scan report to display", "Select or load a scan record to view its report.")
+
+        _render_empty_state(
+            "No scan report to display",
+            "Select or load a scan record to view its report.",
+        )
+
         return
 
     findings = _findings_from(report_data)
-    severity_breakdown = _severity_breakdown(report_data, findings)
-    vulnerability_count = _vulnerability_count(report_data, findings)
-    summary = _executive_summary(report_data, findings, severity_breakdown, vulnerability_count)
+
+    severity_breakdown = _severity_breakdown(
+        report_data,
+        findings,
+    )
+
+    vulnerability_count = _vulnerability_count(
+        report_data,
+        findings,
+    )
+
+    summary = _executive_summary(
+        report_data,
+        findings,
+        severity_breakdown,
+        vulnerability_count,
+    )
 
     st.markdown(
-        '<div class="reports-connection"><strong>Assessment data loaded.</strong> '
-        "The values below are taken from the supplied scan record. Unavailable fields are left blank.</div>",
+        '<div class="reports-connection">'
+        '<strong>Assessment data loaded.</strong> '
+        "The values below are taken from the supplied scan record. "
+        "Unavailable fields are left blank."
+        '</div>',
         unsafe_allow_html=True,
     )
 
-    report_title = _display(_report_value(report_data, "assessment_name")) or "Security assessment report"
-    _section_heading(report_title, "Scan overview")
+    report_title = (
+        _display(
+            _report_value(
+                report_data,
+                "assessment_name",
+            )
+        )
+        or "Security assessment report"
+    )
+
+    _section_heading(
+        report_title,
+        "Scan overview",
+    )
+
     _render_metadata(report_data)
 
-    _section_heading("Scan summary", "Metrics shown only when included in the scan record.")
-    metric_columns = st.columns(3, gap="medium")
+    _section_heading(
+        "Scan summary",
+        "Metrics shown only when included in the scan record.",
+    )
+
+    metric_columns = st.columns(
+        3,
+        gap="medium",
+    )
+
     metrics = [
-        ("Total tests performed", _report_value(report_data, "total_tests_performed")),
-        ("Vulnerabilities detected", vulnerability_count),
-        ("Passed tests", _report_value(report_data, "passed_tests")),
+        (
+            "Total tests performed",
+            _report_value(
+                report_data,
+                "total_tests_performed",
+            ),
+        ),
+        (
+            "Vulnerabilities detected",
+            vulnerability_count,
+        ),
+        (
+            "Passed tests",
+            _report_value(
+                report_data,
+                "passed_tests",
+            ),
+        ),
     ]
-    for column, (label, value) in zip(metric_columns, metrics):
+
+    for column, (label, value) in zip(
+        metric_columns,
+        metrics,
+    ):
+
         with column:
             _render_metric(label, value)
 
-    _section_heading("Severity breakdown", "Recorded severity totals from the scan or its finding records.")
-    if severity_breakdown is None:
-        _render_empty_state("Severity data unavailable", "The scan record did not include a severity breakdown or findings.")
-    else:
-        severity_columns = st.columns(4, gap="medium")
-        for column, severity in zip(severity_columns, SEVERITIES):
-            with column:
-                _render_metric(f"{severity} findings", severity_breakdown.get(severity))
+    _section_heading(
+        "Severity breakdown",
+        "Recorded severity totals from the scan or its finding records.",
+    )
 
-    _section_heading("Executive summary", "A supplied summary or a factual summary of available scan fields.")
+    if severity_breakdown is None:
+
+        _render_empty_state(
+            "Severity data unavailable",
+            "The scan record did not include a severity breakdown or findings.",
+        )
+
+    else:
+
+        severity_columns = st.columns(
+            4,
+            gap="medium",
+        )
+
+        for column, severity in zip(
+            severity_columns,
+            SEVERITIES,
+        ):
+
+            with column:
+
+                _render_metric(
+                    f"{severity} findings",
+                    severity_breakdown.get(severity),
+                )
+
+    _section_heading(
+        "Executive summary",
+        "A supplied summary or a factual summary of available scan fields.",
+    )
+
     if summary:
+
         st.markdown(
-            f'<div class="reports-executive-summary">{escape(summary)}</div>',
+            f'<div class="reports-executive-summary">'
+            f'{escape(summary)}</div>',
             unsafe_allow_html=True,
         )
+
     else:
+
         _render_empty_state(
             "Executive summary unavailable",
             "The scan record does not contain enough metadata or results to form a factual summary.",
         )
 
-    _section_heading("Detailed findings", "Evidence and remediation information supplied by the assessment.")
+    _section_heading(
+        "Findings summary",
+        "A concise overview of detected security issues and recommended remediation. Detailed evidence is available in the Findings section.",
+    )
+
     if findings is None:
-        _render_empty_state("Finding details unavailable", "The scan record did not include detailed finding records.")
+
+        _render_empty_state(
+            "Finding details unavailable",
+            "The scan record did not include finding records.",
+        )
+
     elif not findings:
-        _render_empty_state("No findings recorded", "The supplied scan record contains no finding records.")
+
+        _render_empty_state(
+            "No findings recorded",
+            "The supplied scan record contains no finding records.",
+        )
+
     else:
+
         _render_findings(findings)
 
     st.write("")
+
     st.markdown(
-        '<div class="reports-download-note">PDF export libraries are not installed in the frontend environment. '
-        "Download the standalone HTML report; it can be opened in a browser and printed to PDF.</div>",
+        '<div class="reports-download-note">'
+        'PDF export libraries are not installed in the frontend environment. '
+        'Download the standalone HTML report; it can be opened in a browser '
+        'and printed to PDF.'
+        '</div>',
         unsafe_allow_html=True,
     )
+
     report_html = _build_html_report(
         report_data,
         findings,
@@ -538,7 +1016,17 @@ def render_reports(report_data=None):
         vulnerability_count,
         summary,
     )
-    scan_id = _display(_report_value(report_data, "scan_id")) or report_title
+
+    scan_id = (
+        _display(
+            _report_value(
+                report_data,
+                "scan_id",
+            )
+        )
+        or report_title
+    )
+
     st.download_button(
         "Download HTML report",
         data=report_html,
@@ -551,18 +1039,23 @@ def render_reports(report_data=None):
 
 
 def _render_empty_state(title, message):
+
     st.markdown(
-        f'<div class="reports-empty"><div class="reports-empty-title">{escape(title)}</div>'
-        f'<div class="reports-empty-copy">{escape(message)}</div></div>',
+        f'<div class="reports-empty">'
+        f'<div class="reports-empty-title">{escape(title)}</div>'
+        f'<div class="reports-empty-copy">{escape(message)}</div>'
+        f'</div>',
         unsafe_allow_html=True,
     )
 
 
 if __name__ == "__main__":
+
     st.set_page_config(
         page_title="PromptShield AI | Reports",
         page_icon="P",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
+
     render_reports()

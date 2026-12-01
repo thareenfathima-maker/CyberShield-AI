@@ -422,7 +422,18 @@ def render_security_testing():
 
             with st.spinner("Running security assessment..."):
 
-                results = run_security_tests()
+                selected_mode = (
+                    "vulnerable"
+                 if target_mode == "Controlled Vulnerable Target"
+                else "protected"
+            )
+
+            results = run_security_tests(
+                mode=selected_mode,
+                categories=selected_categories,
+                assessment_name=assessment_name,
+                scope_label=assessment_scope,
+            )
 
             if "error" in results:
 
