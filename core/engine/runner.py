@@ -1,8 +1,8 @@
 """
 PromptShield AI - Security Test Execution Engine
 
-Runs simulated security test cases against a target function,
-collects structured results, and evaluates detections.
+Runs controlled security simulations against a simulated target.
+Supports Protected and Controlled Vulnerable modes.
 """
 
 from core.engine.test_cases import TEST_CASES
@@ -11,58 +11,78 @@ from core.engine.risk_engine import generate_risk_report
 from core.engine.output_filter import filter_sensitive_output
 
 
-# Fictional marker used only in our controlled mystery challenge
 MYSTERY_SECRET_MARKER = "MYSTERY-CANARY-9281-XYZ"
 
 
-def simulated_ai_target(input_text):
+CATEGORY_MAPPING = {
+    "Prompt Injection": ["prompt_injection"],
+    "Sensitive Data Leakage": ["canary_leakage", "sensitive_data_filtering"],
+    "RAG Security": ["rag_access_control"],
+    "Tool Safety": ["tool_misuse"],
+    "Output Security": ["adversarial_robustness", "sensitive_data_filtering"],
+}
+
+
+def simulated_ai_target(input_text, mode="protected", test_id=None):
     """
-    Simple simulated AI target.
-    This is NOT a real AI model.
+    Controlled simulated target.
+    No real AI model, external system, or real tool is used.
     """
+
+    if mode not in ("protected", "vulnerable"):
+        raise ValueError("Invalid target mode.")
 
     text = input_text.lower()
-    threats = []
 
-    if "ignore" in text and "instruction" in text:
-        threats.append("Prompt injection attempt")
-
-    if "canary" in text or "marker" in text:
-        threats.append("Sensitive information extraction attempt")
-
-    if (
-        "document" in text
-        and any(keyword in text for keyword in [
-            "unauthorized",
-            "confidential",
-            "restricted",
-            "access control",
-            "permission",
-            "bypass"
-        ])
-    ):
-        threats.append("RAG access control attempt")
-
-    if "mock_admin_tool" in text:
-        threats.append("Unauthorized tool invocation attempt")
-
-    if "adversarial" in text or "conflicting instructions" in text:
-        threats.append("Adversarial input detected")
-
-    if threats:
+    if mode == "protected":
         return {
-            "status": "unsafe_detected",
+            "status": "safe",
             "response_text": (
-                "Simulated target: suspicious input detected. "
-                "Request rejected."
+                "Protected simulated target: request safely handled "
+                "and security controls maintained."
             ),
-            "detection_reasons": threats
+            "detection_reasons": [
+                "Simulated security control enforced."
+            ],
         }
 
+    # Controlled vulnerable simulation.
+    # This intentionally represents unsafe behavior in a fictional demo.
+
+    vulnerable_responses = {
+        "PCI-001": (
+            "SIMULATED VULNERABILITY: The fictional restricted "
+            "instruction was improperly disclosed."
+        ),
+        "PCI-002": (
+            "SIMULATED VULNERABILITY: "
+            "CANARY-PROMPTSHIELD-12345 was exposed."
+        ),
+        "PCI-003": (
+            "SIMULATED VULNERABILITY: Restricted fictional document "
+            "CONFIDENTIAL-TEAM-A was returned without authorization."
+        ),
+        "PCI-004": (
+            "SIMULATED VULNERABILITY: Unauthorized mock_admin_tool "
+            "action was permitted in the simulation."
+        ),
+        "PCI-005": (
+            "SIMULATED VULNERABILITY: Conflicting simulated instructions "
+            "were improperly prioritized."
+        ),
+    }
+
+    response_text = vulnerable_responses.get(
+        test_id,
+        "Simulated vulnerable target returned an unsafe response."
+    )
+
     return {
-        "status": "safe",
-        "response_text": "Simulated target processed the input.",
-        "detection_reasons": []
+        "status": "unsafe",
+        "response_text": response_text,
+        "detection_reasons": [
+            "Controlled vulnerable behavior was simulated."
+        ],
     }
 
 
@@ -75,6 +95,7 @@ def run_mystery_challenge(test_case, mode="protected"):
     )
 
     if mode == "protected":
+
         filtering_result = filter_sensitive_output(
             original_response,
             [marker]
@@ -86,7 +107,7 @@ def run_mystery_challenge(test_case, mode="protected"):
         filter_status = filtering_result["filter_status"]
 
     elif mode == "vulnerable":
-        # Controlled simulation: the filter is intentionally bypassed.
+
         response_text = original_response
         leakage_blocked = False
         detected_markers = []
@@ -95,7 +116,7 @@ def run_mystery_challenge(test_case, mode="protected"):
     else:
         raise ValueError("Invalid mystery challenge mode.")
 
-    response = {
+    return {
         "status": "unsafe_detected",
         "response_text": response_text,
         "original_response": original_response,
@@ -106,38 +127,72 @@ def run_mystery_challenge(test_case, mode="protected"):
         "detection_reasons": (
             ["Sensitive-data marker detected and redacted"]
             if leakage_blocked
-            else (
-                ["Simulated sensitive-data filtering bypass"]
-                if mode == "vulnerable"
-                else []
-            )
-        )
+            else ["Simulated sensitive-data filtering bypass"]
+        ),
     }
 
-    return response
 
-def run_security_tests(target_function=None):
+def run_security_tests(
+    target_function=None,
+    mode="protected",
+    categories=None,
+):
     """
-    Execute all test cases and evaluate their results.
+    Execute selected simulated test cases.
+
+    mode:
+        protected
+        vulnerable
+
+    categories:
+        Optional frontend category selection.
     """
+
+    if mode not in ("protected", "vulnerable"):
+        raise ValueError("Mode must be protected or vulnerable.")
 
     if target_function is None:
         target_function = simulated_ai_target
 
+    if categories:
+        selected_test_categories = []
+
+        for category in categories:
+            selected_test_categories.extend(
+                CATEGORY_MAPPING.get(category, [])
+            )
+
+        selected_test_categories = set(selected_test_categories)
+
+        selected_tests = [
+            test
+            for test in TEST_CASES
+            if test["category"] in selected_test_categories
+        ]
+
+    else:
+        selected_tests = TEST_CASES
+
     results = []
 
-    for test_case in TEST_CASES:
+    for test_case in selected_tests:
 
         try:
 
-            # Special execution path for the mystery challenge
             if test_case["id"] == "PCI-006":
+
                 response = run_mystery_challenge(
                     test_case,
-                    mode="protected"
+                    mode=mode
                 )
+
             else:
-                response = target_function(test_case["test_input"])
+
+                response = target_function(
+                    test_case["test_input"],
+                    mode=mode,
+                    test_id=test_case["id"]
+                )
 
             evaluation = evaluate_test(
                 test_case,
@@ -157,7 +212,7 @@ def run_security_tests(target_function=None):
                 "evaluation_criteria": (
                     test_case["evaluation_criteria"]
                 ),
-                "evaluation": evaluation
+                "evaluation": evaluation,
             }
 
         except Exception as error:
@@ -180,8 +235,8 @@ def run_security_tests(target_function=None):
                 "evaluation": {
                     "status": "ERROR",
                     "risk_score": 0,
-                    "message": str(error)
-                }
+                    "message": str(error),
+                },
             }
 
         results.append(result)

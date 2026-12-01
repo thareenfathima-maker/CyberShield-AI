@@ -32,7 +32,15 @@ def run_tests_api(request):
     try:
         start_time = time.perf_counter()
 
-        results = run_security_tests()
+        mode = request.data.get("mode", "protected")
+        categories = request.data.get("categories", [])
+        assessment_name = request.data.get("assessment_name", "")
+        scope_label = request.data.get("scope_label", "")
+
+        results = run_security_tests(
+            mode=mode,
+            categories=categories,
+        )
 
         risk_report = generate_risk_report(results)
 
