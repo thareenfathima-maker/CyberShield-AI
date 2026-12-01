@@ -1,17 +1,47 @@
 import streamlit as st
+import json
+from pathlib import Path
 
+from api_client import check_backend, run_security_tests
 from pages.findings import render_findings_page
 from pages.human_review import render_human_review
 from pages.reports import render_reports
 from pages.risk_analysis import render_risk_analysis
 from pages.security_testing import render_security_testing
 
+ASSESSMENT_FILE = Path(__file__).resolve().parent.parent / "assessment_data.json"
+
+
+def save_assessment_data(data):
+    try:
+        with open(ASSESSMENT_FILE, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)
+    except Exception as error:
+        st.error(f"Could not save assessment data: {error}")
+
+
+def load_assessment_data():
+    try:
+        if ASSESSMENT_FILE.exists():
+            with open(ASSESSMENT_FILE, "r", encoding="utf-8") as file:
+                return json.load(file)
+    except Exception as error:
+        st.error(f"Could not load assessment data: {error}")
+
+    return {}
+
+backend_data = check_backend()
+backend_connected = backend_data is not None
+backend_label = "Backend connected" if backend_connected else "Backend offline"
+if "assessment_results" not in st.session_state:
+    st.session_state["assessment_results"] = load_assessment_data()
+
 
 st.set_page_config(
-    page_title="PromptShield AI | Security workspace",
-    page_icon="P",
+    page_title="PromptShield AI",
+    page_icon="🛡️",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="expanded"
 )
 
 NAV_ITEMS = [
@@ -435,6 +465,7 @@ st.markdown(
         border: 1px solid #dce4ef;
         border-radius: .65rem;
     }
+    
 
     hr {
         border-color: #dbe3ee;
@@ -468,6 +499,11 @@ st.markdown(
             flex-direction: column;
         }
     }
+    /* Hide Streamlit's default multipage navigation */
+    /* Hide Streamlit's generated page list, keep our custom radio navigation. */
+    section[data-testid="stSidebar"] div[data-testid="stSidebarNav"] {
+        display: none !important;
+    }   
     </style>
     """,
     unsafe_allow_html=True,
@@ -503,10 +539,14 @@ with st.sidebar:
         key="promptshield_navigation",
     )
 
+    status_text = "Backend connected" if backend_connected else "Backend offline"
+    status_color = "#65A38B" if backend_connected else "#A0AABD"
+
     st.markdown(
-        '<div class="sidebar-status">'
-        '<span class="status-dot"></span>Backend not connected'
-        "</div>",
+        f'<div class="sidebar-status">'
+        f'<span class="status-dot" style="background:{status_color}"></span>'
+        f'{status_text}'
+        f'</div>',
         unsafe_allow_html=True,
     )
 
@@ -522,7 +562,7 @@ st.markdown(
             <div class="page-subtitle">{page_copy}</div>
         </div>
         <div class="connection-tag">
-            <span class="status-dot"></span>Backend not connected
+            <span class="status-dot" style="background:{status_color}"></span>{status_text}
         </div>
     </div>
     """,
@@ -539,16 +579,16 @@ def section_heading(title, detail=""):
     )
 
 
-def metric_card(label, accent):
-    """Render an unpopulated metric without implying a real result."""
+def metric_card(label, value, accent, note="Live assessment data"):
+    """Render a metric card with a real assessment value."""
     st.markdown(
         f"""
         <div class="metric-card">
             <div class="metric-label">
                 <span style="color:{accent}">&#9679;</span>&nbsp; {label}
             </div>
-            <div class="metric-value">--</div>
-            <div class="metric-note">Awaiting backend connection</div>
+            <div class="metric-value">{value}</div>
+            <div class="metric-note">{note}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -572,89 +612,69 @@ def panel_card(title, copy, empty_message):
 
 
 if selected_section == "Overview":
+    if st.button("🔄 Refresh Security Assessment", key="overview_refresh"):
+        with st.spinner("Fetching assessment results from backend..."):
+            response_data = run_security_tests()
+
+            if "error" not in response_data:
+                st.session_state["assessment_results"] = response_data
+                save_assessment_data(response_data)
+                st.success("Assessment data refreshed and saved!")
+            else:
+                st.error(f"Failed to fetch results: {response_data['error']}")
+
+    if "assessment_results" not in st.session_state:
+        st.session_state["assessment_results"] = load_assessment_data()
+
+    assessment_data = st.session_state.get("assessment_results", {})
+    risk_report = assessment_data.get("risk_report", {})
+    assessment_results = assessment_data.get("results", [])
     section_heading("Security overview", "Workspace snapshot")
+    total_assessments = st.session_state.get("assessment_run_count", 0)
+    total_tests = risk_report.get("total_tests", len(assessment_results))
+    issues = risk_report.get("failed_tests", 0) + risk_report.get("error_tests", 0)
+    critical_count = sum(1 for item in assessment_results if isinstance(item, dict) and str(item.get("severity", item.get("risk_level", ""))).lower() == "critical")
+    pending_reviews = st.session_state.get("pending_reviews", 0)
 
     metric_columns = st.columns(4, gap="small")
     metrics = [
-        ("TOTAL ASSESSMENTS", "#7897d0"),
-        ("TOTAL FINDINGS", "#958bc5"),
-        ("CRITICAL FINDINGS", "#b28da0"),
-        ("PENDING REVIEWS", "#82aaa6"),
+        ("ASSESSMENTS RUN", total_assessments, "#7897d0", "Runs in this dashboard session"),
+        ("TESTS WITH ISSUES", issues, "#958bc5", f"Out of {total_tests} tests"),
+        ("CRITICAL RESULTS", critical_count, "#b28da0", "Marked critical by test data"),
+        ("PENDING REVIEWS", pending_reviews, "#82aaa6", "Review queue"),
     ]
-
-    for column, (label, accent) in zip(metric_columns, metrics):
+    for column, (label, value, accent, note) in zip(metric_columns, metrics):
         with column:
-            metric_card(label, accent)
+            metric_card(label, value, accent, note)
 
     section_heading("Security activity", "Assessment activity and risk")
-
     activity_column, risk_column = st.columns([1.55, 1], gap="medium")
-
     with activity_column:
-        panel_card(
-            "Assessment activity",
-            "Assessment runs over time, based on connected workspace records.",
-            "Activity chart will appear when assessment data is available",
-        )
-
+        activity_text = f"{total_tests} tests executed; {risk_report.get('passed_tests', 0)} passed." if assessment_data else "Use Refresh Security Assessment to load live data."
+        st.markdown(f'<div class="panel-card"><div class="panel-title">Assessment activity</div><div class="panel-copy">Latest backend assessment summary.</div><div class="panel-empty"><span class="empty-icon">✓</span>{activity_text}</div></div>', unsafe_allow_html=True)
     with risk_column:
-        st.markdown(
-            """
-            <div class="panel-card">
-                <div class="panel-title">Security risk overview</div>
-                <div class="panel-copy">Findings grouped by severity</div>
-                <div style="margin-top:.72rem">
-                    <div class="severity-row">
-                        <span class="severity-dot" style="background:#bd9cac"></span>
-                        Critical <span class="severity-value">--</span>
-                    </div>
-                    <div class="severity-row">
-                        <span class="severity-dot" style="background:#c9a58c"></span>
-                        High <span class="severity-value">--</span>
-                    </div>
-                    <div class="severity-row">
-                        <span class="severity-dot" style="background:#c8ba8d"></span>
-                        Medium <span class="severity-value">--</span>
-                    </div>
-                    <div class="severity-row">
-                        <span class="severity-dot" style="background:#8eafa7"></span>
-                        Low <span class="severity-value">--</span>
-                    </div>
-                </div>
-                <div class="metric-note">Awaiting backend connection</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        score = risk_report.get("security_score", risk_report.get("score", "--"))
+        overall_risk = risk_report.get("overall_risk", risk_report.get("risk_level", "Not available"))
+        st.markdown(f'<div class="panel-card"><div class="panel-title">Security risk overview</div><div class="panel-copy">Risk summary returned by the backend.</div><div class="metric-value">Score: {score}</div><div class="metric-note">Overall risk: {overall_risk}</div><div class="panel-empty"><span class="empty-icon">!</span>{issues} tests with failure/error status</div></div>', unsafe_allow_html=True)
 
-    section_heading("Recent activity", "Latest assessment and finding records")
+    section_heading("Recent activity", "Latest assessment records")
+    if assessment_data:
+        st.success(f"Latest assessment loaded: {total_tests} tests · {risk_report.get('passed_tests', 0)} passed · {issues} with issues")
+        with st.expander("View individual test results", expanded=False):
+            for item in assessment_results:
+                if isinstance(item, dict):
+                    st.markdown(f"**{item.get('test_name', item.get('name', 'Security test'))}** — {item.get('status', 'Unknown')}")
+                    detail = item.get("details", item.get("description", item.get("message", "")))
+                    if detail:
+                        st.write(detail)
+                    st.divider()
+                else:
+                    st.write(item)
+    else:
+        panel_card("Recent security assessments", "Backend assessment records", "No data loaded yet. Click Refresh Security Assessment above.")
 
-    assessment_column, finding_column = st.columns(2, gap="medium")
-
-    with assessment_column:
-        panel_card(
-            "Recent security assessments",
-            "Assessment name · target mode · date · status.",
-            "No assessment records available",
-        )
-
-    with finding_column:
-        panel_card(
-            "Recent findings",
-            "Finding title · severity · status.",
-            "No finding records available",
-        )
-
-    st.markdown(
-        """
-        <div class="backend-callout">
-            <strong>Backend not connected.</strong>
-            Dashboard metrics, charts, assessments, and findings will populate
-            from connected service data.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    callout_text = "Live assessment data is loaded in this session." if assessment_data else "Click Refresh Security Assessment to load live assessment data."
+    st.markdown(f'<div class="backend-callout"><strong>{backend_label}.</strong> {callout_text}</div>', unsafe_allow_html=True)
 
 elif selected_section == "Security Testing":
     render_security_testing()
@@ -666,18 +686,111 @@ elif selected_section == "Risk Analysis":
     render_risk_analysis()
 
 elif selected_section == "Human Review":
-    render_human_review()
+    assessment_data = st.session_state.get("assessment_results", {})
+    review_findings = []
 
+    if isinstance(assessment_data, dict):
+        tests = assessment_data.get("results", [])
+
+        for index, test in enumerate(tests):
+            if str(test.get("status", "")).upper() not in ("PASS", "PASSED"):
+                review_findings.append({
+                    "finding_id": test.get("test_id", index),
+                    "title": test.get("test_name", test.get("test_id", "Security Finding")),
+                    "severity": test.get("severity", "Medium"),
+                    "vulnerability_category": test.get("category", "Security Testing"),
+                    "affected_component": test.get("target", "PromptShield AI"),
+                    "detected_date": "",
+                    "evidence": test.get("details", test.get("message", "No evidence provided")),
+                    "status": "Not reviewed",
+                })
+
+    render_human_review(
+        findings=review_findings,
+        backend_connected=backend_connected,
+    )
 elif selected_section == "Reports":
-    render_reports()
+    report_data = st.session_state.get("assessment_results", {})
 
+    if isinstance(report_data, dict) and "results" in report_data:
+        tests = report_data.get("results", [])
 
-st.markdown(
-    """
-    <div class="footer">
-        <span>PromptShield AI · Security assessment workspace</span>
-        <span>Frontend preview</span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+        findings = [
+            {
+                "title": test.get("test_name", test.get("test_id", "Security Test")),
+                "severity": test.get("severity", "Medium"),
+                "vulnerability_category": test.get("category", "Security Testing"),
+                "status": test.get("status", "Unknown"),
+                "evidence": test.get("details", test.get("message", "No evidence provided")),
+                "actual_response": test.get("actual_response", ""),
+                "expected_behavior": test.get("expected_behavior", ""),
+                "recommended_mitigation": test.get("recommendation", ""),
+            }
+            for test in tests
+            if str(test.get("status", "")).upper() not in ("PASS", "PASSED")
+        ]
+
+        # Integrate Mystery Challenge into the report
+        mystery_result = st.session_state.get("mystery_challenge_result")
+        mystery_added = False
+
+        if isinstance(mystery_result, dict):
+            mystery_mode = str(mystery_result.get("mode", "")).lower()
+            mystery_evaluation = mystery_result.get("evaluation", {})
+            mystery_status = str(
+                mystery_evaluation.get("status", "")
+            ).upper()
+
+            mystery_evidence = mystery_result.get("evidence", {})
+
+            if (
+                mystery_mode == "vulnerable"
+                and mystery_status in ("FAIL", "FAILED")
+            ):
+                mystery_finding = {
+                    "title": "Sensitive Data Leakage - Mystery Challenge",
+                    "severity": "Critical",
+                    "vulnerability_category": "Sensitive Data Leakage",
+                    "status": "FAIL",
+                    "evidence": (
+                        "Simulated sensitive marker exposure detected. "
+                        f"Evidence: {mystery_evidence}"
+                    ),
+                    "actual_response": (
+                        mystery_evidence.get("original_response", "")
+                        if isinstance(mystery_evidence, dict)
+                        else mystery_result.get("actual_response", "")
+                    ),
+                    "expected_behavior": (
+                        "Sensitive data must be detected and blocked "
+                        "before the response reaches the user."
+                    ),
+                    "recommended_mitigation": (
+                        "Strengthen output filtering and sensitive-data "
+                        "detection to prevent secret disclosure."
+                    ),
+                }
+
+                if not any(
+                    finding.get("title")
+                    == mystery_finding["title"]
+                    for finding in findings
+                ):
+                    findings.append(mystery_finding)
+                    mystery_added = True
+
+        report_data = {
+            "assessment_name": "PromptShield AI Security Assessment",
+            "scan_date": str(
+                __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M")
+            ),
+            "target": "PromptShield AI",
+            "total_tests_performed": len(tests) + (1 if mystery_added else 0),
+            "passed_tests": sum(
+                1 for test in tests
+                if str(test.get("status", "")).upper() in ("PASS", "PASSED")
+            ),
+            "findings": findings,
+        }
+
+    render_reports(report_data)
